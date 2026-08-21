@@ -1,0 +1,45 @@
+name: Test Backend
+
+# Runs on any PR targeting backend, preview, or production,
+# but only when files inside /backend changed.
+on:
+  pull_request:
+    branches: [backend, preview, production]
+    paths:
+      - "backend/**"
+  push:
+    branches: [backend]
+    paths:
+      - "backend/**"
+
+jobs:
+  test:
+    name: Lint, Type-check, Unit Test
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: |
+          pip install poetry
+          poetry install --no-interaction
+
+      - name: Lint (ruff)
+        run: poetry run ruff check .
+
+      - name: Type check (mypy)
+        run: poetry run mypy .
+
+      - name: Unit tests (pytest)
+        run: poetry run pytest -v
+        env:
+          # Unit tests should mock the DB, not hit Neon directly.
+          # Real DB tests happen in the preview-integration workflow.
+          DATABASE_URL: "sqlite:///./test.db"

@@ -1,0 +1,60 @@
+name: Deploy Staging (merge to preview)
+
+on:
+  push:
+    branches: [preview]
+
+jobs:
+  migrate-db:
+    name: Run migrations on persistent preview DB
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: |
+          pip install poetry
+          poetry install --no-interaction
+
+      - name: Run Alembic migrations
+        run: poetry run alembic upgrade head
+        env:
+          DATABASE_URL: ${{ secrets.NEON_PREVIEW_DATABASE_URL }}
+
+  deploy-backend:
+    name: Deploy backend to staging
+    needs: migrate-db
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # Replace with your host's deploy action, e.g. Railway or Render.
+      # Example for Railway CLI:
+      - name: Deploy to Railway (staging service)
+        run: |
+          npm i -g @railway/cli
+          railway up --service backend-staging
+        env:
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+
+  deploy-frontend:
+    name: Deploy frontend to staging
+    needs: migrate-db
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - name: Deploy to Vercel (staging alias)
+        run: |
+          npm i -g vercel
+          vercel pull --yes --environment=preview --token=${{ secrets.VERCEL_TOKEN }}
+          vercel build --token=${{ secrets.VERCEL_TOKEN }}
+          vercel deploy --prebuilt --token=${{ secrets.VERCEL_TOKEN }}

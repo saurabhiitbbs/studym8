@@ -1,0 +1,80 @@
+name: Deploy Production (merge to production)
+
+on:
+  push:
+    branches: [production]
+
+jobs:
+  approve-and-migrate:
+    name: Manual approval + run prod migrations
+    runs-on: ubuntu-latest
+    # This ties to a GitHub Environment called "production".
+    # Configure required reviewers on that Environment in repo Settings
+    # so this job pauses until someone approves it, in addition to the
+    # PR review that already happened before merge.
+    environment:
+      name: production
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: |
+          pip install poetry
+          poetry install --no-interaction
+
+      - name: Run Alembic migrations
+        run: poetry run alembic upgrade head
+        env:
+          DATABASE_URL: ${{ secrets.NEON_PRODUCTION_DATABASE_URL }}
+
+  deploy-backend:
+    name: Deploy backend to production
+    needs: approve-and-migrate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Deploy to Railway (production service)
+        run: |
+          npm i -g @railway/cli
+          railway up --service backend-production
+        env:
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+
+  deploy-frontend:
+    name: Deploy frontend to production
+    needs: approve-and-migrate
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - name: Deploy to Vercel (production)
+        run: |
+          npm i -g vercel
+          vercel pull --yes --environment=production --token=${{ secrets.VERCEL_TOKEN }}
+          vercel build --prod --token=${{ secrets.VERCEL_TOKEN }}
+          vercel deploy --prebuilt --prod --token=${{ secrets.VERCEL_TOKEN }}
+
+  tag-release:
+    name: Tag release
+    needs: [deploy-backend, deploy-frontend]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Create tag
+        run: |
+          git config user.name "github-actions"
+          git config user.email "actions@github.com"
+          TAG="release-$(date +'%Y%m%d-%H%M%S')"
+          git tag "$TAG"
+          git push origin "$TAG"
