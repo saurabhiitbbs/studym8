@@ -1,0 +1,55 @@
+title = "StudyM8 gitleaks config"
+
+# Keep gitleaks' built-in ruleset AND add StudyM8-specific patterns on top.
+# Without this section, a custom config replaces the built-in rules entirely
+# (which would disable detection of common secrets like AWS keys and GitHub
+# tokens). The `[[rules]]` entries below add project-specific detectors.
+[extend]
+useDefault = true
+
+# Neon Postgres connection strings
+# Format: postgres://user:password@host/db  or  postgresql://...
+[[rules]]
+id = "neon-postgres-connection-string"
+description = "Neon / Postgres connection string (contains credentials)"
+regex = '''(?i)(postgres(?:ql)?://)[a-z0-9._-]+:[^@\s]+@'''
+tags = ["database", "credentials"]
+
+# Vercel tokens (e.g. VERCEL_TOKEN=abc123...)
+[[rules]]
+id = "vercel-token"
+description = "Vercel API token"
+regex = '''(?i)(vercel[_-]?token)\s*[=:]\s*["']?[a-z0-9]{20,}'''
+tags = ["vercel", "key"]
+
+# Railway tokens
+[[rules]]
+id = "railway-token"
+description = "Railway API token"
+regex = '''(?i)(railway[_-]?token)\s*[=:]\s*["']?[a-z0-9_-]{20,}'''
+tags = ["railway", "key"]
+
+# Neon API key (typical format contains "neon" with a long alphanumeric secret)
+[[rules]]
+id = "neon-api-key"
+description = "Neon API key"
+regex = '''(?i)(neon[_-]?api[_-]?key)\s*[=:]\s*["']?[a-z0-9]{20,}'''
+tags = ["neon", "key"]
+
+[allowlist]
+description = "Global allowlist for sample/placeholder values and local dev hosts"
+regexTarget = "match"
+
+# Skip obvious placeholder values that are not real secrets
+regexes = [
+    "postgres(?:ql)?://user:password@host/database",
+    "postgres(?:ql)?://user:password@",
+    "(?i)example\\.com",
+    "your_",
+    "changeme",
+    "todo",
+]
+paths = [
+    '''README\.md''',
+    '''docs/''',
+]

@@ -91,26 +91,28 @@ studym8/
 ├── frontend/          → Next.js app
 ├── backend/           → FastAPI app
 ├── .github/           → CI/CD workflows, issue & PR templates
-└── docs/              → project documentation & feature specs
-    ├── PROJECT.md                       → entry point — read this first
-    ├── CI_CD_SETUP.md                   → branch protection, secrets, deploy setup
-    └── features/                        → per-feature behaviour specs
-        ├── ai-tutor-phase-1.md
-        ├── ai-tutor-phase-2.md
-        ├── ai-tutor-phase-3.md
-        ├── core-academic-knowledge-base.md
-        ├── document-image-upload-phase-1.md
-        ├── document-image-upload-phase-2.md
-        ├── document-image-upload-phase-3.md
-        ├── login-signup.md
-        ├── maths-topic-system.md
-        ├── mistake-tracking-ai-tutor-integration.md
-        ├── mistake-tracking-report-only.md
-        ├── practice-question-generator.md
-        ├── safety-and-accuracy.md
-        ├── safety-and-accuracy-expanded.md
-        ├── student-full-profile-tracking.md
-        └── student-onboarding.md
+├── docs/              → project documentation & feature specs
+│   ├── PROJECT.md                       → entry point — read this first
+│   ├── CI_CD_SETUP.md                   → branch protection, secrets, deploy setup
+│   └── features/                        → per-feature behaviour specs
+│       ├── ai-tutor-phase-1.md
+│       ├── ai-tutor-phase-2.md
+│       ├── ai-tutor-phase-3.md
+│       ├── core-academic-knowledge-base.md
+│       ├── document-image-upload-phase-1.md
+│       ├── document-image-upload-phase-2.md
+│       ├── document-image-upload-phase-3.md
+│       ├── login-signup.md
+│       ├── maths-topic-system.md
+│       ├── mistake-tracking-ai-tutor-integration.md
+│       ├── mistake-tracking-report-only.md
+│       ├── practice-question-generator.md
+│       ├── safety-and-accuracy.md
+│       ├── safety-and-accuracy-expanded.md
+│       ├── student-full-profile-tracking.md
+│       └── student-onboarding.md
+├── .gitignore         → ignored files (env, deps, build output)
+└── .gitleaks.toml     → secret-scan rules (runs in CI)
 ```
 
 ---
@@ -216,6 +218,10 @@ CI/CD runs on GitHub Actions with a promotion-based release flow:
 - **Feature branches → `frontend`/`backend`**: unit/type checks only.
 - **`frontend`/`backend` → `preview`**: integration tests + temporary Neon branch per PR.
 - **`preview` → `production`**: manual approval gate, then deploy + release tag.
+
+Every push and PR also runs a **secret scan** (gitleaks) that fails the build
+and surfaces any leaked keys/tokens/connection strings in the job summary and
+as a PR comment. See `.github/workflows/secret-scan.yml` and `.gitleaks.toml`.
 
 Deploys target Vercel (frontend) with Neon database branches per environment
 (`preview` / `production`). Backend hosting is TBD — separate from Vercel
